@@ -47,7 +47,13 @@ def preparar_face(face: np.ndarray) -> np.ndarray:
 
 
 def histogramas_celulas(img: np.ndarray, celula: int = config.HOG_CELULA, bins: int = config.HOG_BINS) -> np.ndarray:
-    """Retorna tensor (n_cel_y, n_cel_x, bins) com o histograma de cada célula."""
+    """Retorna tensor (n_cel_y, n_cel_x, bins) com o histograma de cada célula.
+
+    Cada pixel vota com a magnitude do gradiente, dividida entre os dois
+    intervalos de orientação mais próximos (interpolação linear). Os votos
+    viram `bins` canais H×W; a soma de cada célula sai da imagem integral do
+    canal com 4 acessos (inclusão-exclusão), sem laço por célula.
+    """
     gx, gy = gradientes(img)
     mag, ang = magnitude_orientacao(gx, gy)
 
@@ -76,7 +82,13 @@ def histogramas_celulas(img: np.ndarray, celula: int = config.HOG_CELULA, bins: 
 
 def hog(img: np.ndarray, celula: int = config.HOG_CELULA, bins: int = config.HOG_BINS,
         bloco: int = config.HOG_BLOCO, eps: float = 1e-6) -> np.ndarray:
-    """Vetor de características HOG com normalização L2-Hys por bloco."""
+    """Vetor de características HOG com normalização L2-Hys por bloco.
+
+    Blocos de `bloco`×`bloco` células, deslizando de uma célula em uma
+    (sobrepostos). Cada bloco é normalizado em L2, saturado em 0,2 e
+    renormalizado, o que torna o descritor robusto a variações de
+    iluminação e contraste. Retorna o vetor 1D concatenado (1764 para 48×48).
+    """
     cel = histogramas_celulas(img, celula, bins)
     janelas = np.lib.stride_tricks.sliding_window_view(cel, (bloco, bloco), axis=(0, 1))
     # janelas: (by, bx, bins, bloco, bloco) → um vetor por bloco

@@ -79,6 +79,12 @@ def escrever(img: np.ndarray, texto: str, pos: tuple[int, int], tamanho: int = 2
 # ---------------------------------------------------------------------------
 @lru_cache(maxsize=16)
 def pictograma(emocao: str, lado: int = 160) -> np.ndarray:
+    """Desenha o rosto-pictograma da emoção (imagem BGR lado×lado, em cache).
+
+    Contorno pela circunferência do ponto médio, preenchimento por flood
+    fill a partir do centro e olhos/sobrancelhas/boca variando por emoção.
+    As coordenadas são dadas para lado = 160 e escaladas por k.
+    """
     img = np.full((lado, lado, 3), FUNDO, np.uint8)
     c = lado // 2
     r = int(lado * 0.42)
@@ -140,6 +146,8 @@ def pictograma_incerto(lado: int = 160) -> np.ndarray:
 # Desenho sobre o vídeo e painel lateral
 # ---------------------------------------------------------------------------
 def desenhar_faces(quadro: np.ndarray, resultados: list[ResultadoFace]) -> None:
+    """Desenha no quadro a caixa de cada face (mais grossa na principal), os
+    olhos detectados e o rótulo da emoção, se a confiança for suficiente."""
     for i, r in enumerate(resultados):
         x, y, w, h = r.caixa
         cor = config.CORES_BGR.get(r.emocao, (200, 200, 200)) if r.emocao and not r.incerto else (200, 200, 200)
@@ -163,6 +171,8 @@ def barras(painel: np.ndarray, r: ResultadoFace, topo: int) -> None:
 
 
 def painel_reconhecer(altura: int, resultados: list[ResultadoFace], tem_modelo: bool) -> np.ndarray:
+    """Painel lateral do modo reconhecer: pictograma, palavra, frase literal e
+    barras de probabilidade da face principal (ou "Não tenho certeza")."""
     painel = np.full((altura, LARGURA_PAINEL, 3), FUNDO, np.uint8)
     escrever(painel, "Como a pessoa se sente?", (16, 14), 24)
     if not tem_modelo:
@@ -227,6 +237,8 @@ class JogoImitar:
         return 0.0
 
     def painel(self, altura: int, progresso: float) -> np.ndarray:
+        """Painel lateral do jogo: emoção-alvo e barra de progresso, ou a
+        tela de comemoração por 2 s depois de um acerto."""
         painel = np.full((altura, LARGURA_PAINEL, 3), FUNDO, np.uint8)
         if time.time() < self.comemorando_ate:
             escrever(painel, "Muito bem!", (16, 20), 40, (80, 150, 80))

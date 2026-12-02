@@ -59,6 +59,7 @@ function desenharPictograma(canvas, emocao) {
   else { ctx.moveTo(...p(-20, 32)); ctx.lineTo(...p(20, 32)); ctx.stroke(); }
 }
 
+/** Desenha a vitrine com os pictogramas de todas as emoções e o logo. */
 function desenharVitrine() {
   const cv = $("vitrine"), ctx = cv.getContext("2d");
   const lado = 140, rotulo = 34, colunas = 4;
@@ -78,6 +79,7 @@ function desenharVitrine() {
 
 // ============================================================== navegação
 const PAGINAS = ["importancia", "experimente", "como-funciona"];
+/** Mostra a página indicada no #hash da URL; na primeira visita a "Como funciona" calcula as etapas. */
 function mostrarPagina() {
   const alvo = PAGINAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "importancia";
   for (const p of PAGINAS) $("pagina-" + p).hidden = p !== alvo;
@@ -87,6 +89,10 @@ function mostrarPagina() {
 }
 
 // =========================================================== utilidades
+/**
+ * Pinta uma imagem em cinza {w, h, d} no canvas, ampliando-a ao tamanho dele.
+ * Com `normalizar`, estica [mín, máx] para [0, 255] (útil para gradientes e integral).
+ */
 function pintarCinza(canvas, img, normalizar = false) {
   const off = document.createElement("canvas"); off.width = img.w; off.height = img.h;
   const octx = off.getContext("2d"), id = octx.createImageData(img.w, img.h);
@@ -103,6 +109,7 @@ function pintarCinza(canvas, img, normalizar = false) {
   ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
 }
 
+/** Visualiza o HOG: em cada célula, um traço por intervalo na direção da borda, mais claro quanto maior o voto. */
 function desenharHog(canvas, imgPrep) {
   const { cel, ny, nx, bins } = Visao.hogCelulas(imgPrep);
   const ctx = canvas.getContext("2d"), W = canvas.width, passo = W / nx;
@@ -140,6 +147,7 @@ function emocoesAtivas() {
   return EMOCOES.filter((e) => e !== "nojo");
 }
 
+/** Troca o modo da aba Experimente (calibrar, reconhecer ou jogo) e atualiza os painéis. */
 function escolherModo(modo) {
   estado.modo = modo;
   for (const m of ["calibrar", "reconhecer", "jogo"]) {
@@ -168,6 +176,7 @@ function montarChecks() {
   });
 }
 
+/** Atualiza pictograma, textos, botão e barra de progresso da calibração conforme o estado. */
 function atualizarCalibracaoUI() {
   const c = estado.calib;
   const gravar = $("gravar");
@@ -211,6 +220,10 @@ function cliqueGravar() {
   atualizarCalibracaoUI();
 }
 
+/**
+ * Durante a gravação, a cada 3 quadros guarda o HOG da face e o da face
+ * espelhada (aumento de dados). Ao completar todas as emoções, dispara o treino.
+ */
 function coletarAmostra(face8) {
   const c = estado.calib;
   if (!c || !c.gravando || estado.quadro % 3 !== 0) return;
@@ -225,6 +238,10 @@ function coletarAmostra(face8) {
   atualizarCalibracaoUI();
 }
 
+/**
+ * Treina o modelo pessoal no navegador: PCA sobre os vetores HOG gravados e
+ * softmax sobre as projeções. Roda num setTimeout para a mensagem aparecer antes.
+ */
 function treinar(lista) {
   $("status").textContent = "Treinando: calculando autovetores (PCA) e ajustando a softmax…";
   estado.calib = null;
@@ -243,6 +260,11 @@ function treinar(lista) {
   }, 50);
 }
 
+/**
+ * Probabilidades por emoção para o vetor HOG `x` (HOG → PCA → softmax).
+ * Na simulação, sorteia valores com a emoção escolhida em destaque.
+ * @returns {number[]|null} null se ainda não há modelo
+ */
 function probabilidades(x) {
   if (estado.fonte === "simulacao") {
     const lista = emocoesAtivas();
@@ -253,6 +275,7 @@ function probabilidades(x) {
   return Visao.softmax(Visao.escores(estado.modelo.clf, Visao.projetar(estado.modelo.pca, Array.from(x))));
 }
 
+/** Mostra a emoção mais provável (ou "Não tenho certeza" abaixo do LIMIAR) e as barras de probabilidade. */
 function mostrarReconhecimento(P) {
   const lista = emocoesAtivas();
   if (!P) {
@@ -281,6 +304,7 @@ function mostrarReconhecimento(P) {
   });
 }
 
+/** Sorteia uma nova emoção-alvo para o jogo, diferente da atual; `manter` conserva o placar. */
 function novoJogo(manter) {
   const lista = emocoesAtivas(), atual = estado.jogo?.alvo;
   const opcoes = lista.filter((e) => e !== atual && e !== "nojo");
@@ -290,6 +314,7 @@ function novoJogo(manter) {
   $("jogo-placar").textContent = `Acertos: ${estado.jogo.acertos}`;
 }
 
+/** Acerto = probabilidade do alvo ≥ 0,5 mantida por 1,5 s; depois comemora por 2 s e troca o alvo. */
 function atualizarJogo(P) {
   const j = estado.jogo, agora = performance.now();
   if (!j) return;
@@ -310,6 +335,7 @@ function atualizarJogo(P) {
   $("jogo-barra").style.width = `${Math.min(100, prog * 100)}%`;
 }
 
+/** Desenha o quadro atual no canvas de processamento: câmera espelhada ou a foto em movimento (simulação). */
 function desenharFonte(t) {
   pctx.setTransform(1, 0, 0, 1, 0, 0);
   if (estado.fonte === "camera") {
@@ -326,6 +352,10 @@ function desenharFonte(t) {
   pctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+/**
+ * Laço por quadro (requestAnimationFrame): cinza → Viola-Jones → recorte 48×48
+ * → HOG → probabilidades suavizadas, e atualiza a tela conforme o modo.
+ */
 function ciclo(t) {
   if (!estado.fonte) return;
   if (estado.fonte === "camera" && estado.video.readyState < 2) { requestAnimationFrame(ciclo); return; }
@@ -373,6 +403,7 @@ function ciclo(t) {
   requestAnimationFrame(ciclo);
 }
 
+/** Liga a câmera (getUserMedia) ou a simulação com a foto de exemplo e inicia o laço de quadros. */
 async function iniciar(fonte) {
   await Visao.carregarCascata();
   if (fonte === "camera") {
@@ -407,6 +438,7 @@ function carregarImagem(src) {
 // ========================================================= como funciona
 const etapas = { feito: false };
 
+/** Gráfico de barras em escala log: quantas janelas entram em cada estágio da cascata. */
 function desenharFunil(canvas, funil) {
   const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
   const m = { e: 64, d: 10, t: 14, b: 34 };
@@ -428,6 +460,7 @@ function desenharFunil(canvas, funil) {
   ctx.textAlign = "left"; ctx.fillText("estágio da cascata →", m.e, H - 14);
 }
 
+/** Gráfico didático da suavização exponencial: sinal ruidoso simulado vs. sinal suavizado e o limiar de 40%. */
 function desenharSuavizacao(canvas) {
   const ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
   ctx.fillStyle = cor("--superficie"); ctx.fillRect(0, 0, W, H);
@@ -446,6 +479,7 @@ function desenharSuavizacao(canvas) {
   ctx.fillStyle = cor("--tinta-suave"); ctx.font = "12px 'JetBrains Mono', monospace"; ctx.fillText("limiar 40%", 18, y(0.4) - 6);
 }
 
+/** Barras de probabilidade do modelo atual para a face da foto (ou aviso se não há modelo). */
 function desenharDecisao(canvas, face8) {
   const ctx = canvas.getContext("2d"), W = canvas.width;
   ctx.fillStyle = cor("--superficie"); ctx.fillRect(0, 0, W, W);
@@ -467,6 +501,10 @@ function desenharDecisao(canvas, face8) {
   });
 }
 
+/**
+ * Página "Como funciona": aplica cada etapa a uma foto (exemplo ou enviada)
+ * e desenha cinza, Sobel, imagem integral, detecção, funil, face, HOG e decisão.
+ */
 async function rodarEtapas(imagem) {
   etapas.feito = true;
   const st = $("status-etapas");
@@ -523,6 +561,7 @@ async function rodarEtapas(imagem) {
 }
 
 // ================================================================ início
+/** Prepara a página: desenhos iniciais, navegação por #hash e eventos dos botões. */
 function iniciarPagina() {
   desenharVitrine();
   montarChecks();

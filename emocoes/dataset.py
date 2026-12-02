@@ -31,6 +31,11 @@ def _classe_da_pasta(nome: str) -> str | None:
 
 
 def carregar_pasta(raiz: str | Path, limite_por_classe: int | None = None) -> tuple[list[np.ndarray], list[str]]:
+    """Lê imagens em cinza de raiz/<emoção>/*.png (nomes em inglês ou português).
+
+    Subpastas que não correspondem a nenhuma emoção são ignoradas.
+    Retorna (imagens, rótulos) com os rótulos já no nome do projeto.
+    """
     raiz = Path(raiz)
     imagens, rotulos = [], []
     for sub in sorted(p for p in raiz.iterdir() if p.is_dir()):
@@ -62,6 +67,7 @@ def carregar_csv_fer(caminho: str | Path, uso: set[str] | None = None) -> tuple[
 
 
 def carregar(caminho: str | Path, uso: set[str] | None = None, limite_por_classe: int | None = None):
+    """Carrega uma base escolhendo o leitor pelo tipo: .csv do FER-2013 ou pasta."""
     caminho = Path(caminho)
     if caminho.is_file() and caminho.suffix.lower() == ".csv":
         return carregar_csv_fer(caminho, uso)
