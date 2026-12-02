@@ -31,6 +31,13 @@ import numpy as np
 # ---------------------------------------------------------------------------
 @dataclass
 class PCA:
+    """Análise de Componentes Principais pela decomposição espectral da covariância.
+
+    Guarda a média μ e os k autovetores de maior autovalor (colunas de
+    `componentes`). Com `branquear`, cada componente é dividido por √λ, de
+    modo que todas as coordenadas projetadas têm variância 1.
+    """
+
     variancia: float = 0.95
     max_componentes: int = 200
     branquear: bool = True
@@ -40,6 +47,8 @@ class PCA:
     razao_variancia: np.ndarray | None = None
 
     def ajustar(self, x: np.ndarray) -> "PCA":
+        """Calcula μ, C = XcᵀXc/(n−1) e seus autovetores; escolhe o menor k
+        cuja variância acumulada atinge `variancia` (limitado a max_componentes)."""
         x = np.asarray(x, dtype=np.float64)
         n = x.shape[0]
         self.media = x.mean(axis=0)
@@ -57,12 +66,14 @@ class PCA:
         return self
 
     def transformar(self, x: np.ndarray) -> np.ndarray:
+        """Projeta: Z = (X − μ) V_k, dividido por √λ se houver branqueamento."""
         z = (np.asarray(x, dtype=np.float64) - self.media) @ self.componentes
         if self.branquear:
             z = z / np.sqrt(self.autovalores + 1e-8)
         return z
 
     def reconstruir(self, z: np.ndarray) -> np.ndarray:
+        """Operação inversa aproximada: X̂ = Z V_kᵀ + μ (perde os componentes descartados)."""
         if self.branquear:
             z = z * np.sqrt(self.autovalores + 1e-8)
         return z @ self.componentes.T + self.media
@@ -81,6 +92,12 @@ def softmax(s: np.ndarray) -> np.ndarray:
 
 @dataclass
 class RegressaoSoftmax:
+    """Regressão logística multinomial (softmax) com regularização L2.
+
+    Parâmetros aprendidos: W (k×K) e b (K). `historico` guarda a perda ao
+    fim de cada época.
+    """
+
     n_classes: int
     taxa: float = 0.01
     epocas: int = 60
@@ -93,6 +110,13 @@ class RegressaoSoftmax:
 
     def ajustar(self, z: np.ndarray, y: np.ndarray, pesos_classe: np.ndarray | None = None,
                 verbose: bool = False) -> "RegressaoSoftmax":
+        """Treina por gradiente descendente em mini-lotes com o otimizador Adam.
+
+        Em cada lote: P = softmax(ZW + b), erro = ω·(P − Y)/m e
+        ∇W = Zᵀ·erro + λW. O Adam mantém médias móveis do gradiente (m) e do
+        seu quadrado (v), corrige o viés inicial e dá o passo
+        W ← W − taxa · m̂ / (√v̂ + ε). `pesos_classe` = ω por classe.
+        """
         rng = np.random.default_rng(self.semente)
         n, d = z.shape
         k = self.n_classes
@@ -138,6 +162,7 @@ class RegressaoSoftmax:
         return self.proba(z).argmax(axis=1)
 
     def perda(self, z: np.ndarray, y: np.ndarray, omega: np.ndarray | None = None) -> float:
+        """Entropia cruzada ponderada por classe + termo L2 (λ/2)‖W‖²."""
         p = self.proba(z)
         omega = np.ones(self.n_classes) if omega is None else omega
         nll = -(omega[y] * np.log(p[np.arange(len(y)), y] + 1e-12)).mean()
@@ -158,6 +183,8 @@ def pesos_balanceados(y: np.ndarray, n_classes: int) -> np.ndarray:
 # ---------------------------------------------------------------------------
 @dataclass
 class ModeloEmocoes:
+    """Modelo completo: vetor HOG → PCA → regressão softmax → probabilidades por emoção."""
+
     emocoes: list[str]
     pca: PCA
     clf: RegressaoSoftmax
@@ -165,6 +192,10 @@ class ModeloEmocoes:
     @classmethod
     def treinar(cls, x: np.ndarray, y: np.ndarray, emocoes: list[str], epocas: int = 60,
                 taxa: float = 0.01, lambda_l2: float = 1e-3, verbose: bool = True) -> "ModeloEmocoes":
+        """Ajusta o PCA em X, projeta e treina a softmax com pesos balanceados por classe.
+
+        x: matriz n×1764 de características; y: índices das classes em `emocoes`.
+        """
         pca = PCA().ajustar(x)
         if verbose:
             print(f"PCA: {x.shape[1]} → {pca.componentes.shape[1]} componentes "
@@ -181,6 +212,7 @@ class ModeloEmocoes:
         return self.proba(x).argmax(axis=1)
 
     def salvar(self, caminho: str | Path) -> None:
+        """Grava média, componentes, autovalores do PCA e W, b da softmax num .npz."""
         caminho = Path(caminho)
         caminho.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(
@@ -194,6 +226,7 @@ class ModeloEmocoes:
 
     @classmethod
     def carregar(cls, caminho: str | Path) -> "ModeloEmocoes":
+        """Reconstrói o modelo a partir do .npz gravado por `salvar` (sem pickle)."""
         d = np.load(caminho, allow_pickle=False)
         pca = PCA(branquear=bool(d["branquear"]), media=d["media"], componentes=d["componentes"],
                   autovalores=d["autovalores"], razao_variancia=d["razao"])
@@ -203,6 +236,7 @@ class ModeloEmocoes:
 
 
 def matriz_confusao(y_real: np.ndarray, y_prev: np.ndarray, n_classes: int) -> np.ndarray:
+    """M[i, j] = nº de amostras da classe real i previstas como j (diagonal = acertos)."""
     m = np.zeros((n_classes, n_classes), dtype=np.int64)
     np.add.at(m, (y_real, y_prev), 1)
     return m

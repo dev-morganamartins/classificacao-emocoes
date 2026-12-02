@@ -143,6 +143,10 @@ const Visao = (() => {
     return compor(T(LADO / 2, LADO / 2), E(LADO / c.w), T(-(c.x + c.w / 2), -(c.y + c.h / 2)));
   }
 
+  /**
+   * Normaliza a face 48×48 como no Python: equaliza o histograma, suaviza com
+   * Gauss 3×3 e escala para [0, 1]. Usada igual no treino e no reconhecimento.
+   */
   function prepararFace(face48) {
     const eq = equalizar(arredondar(face48));
     const g = convoluir(eq, GAUSS);
@@ -150,6 +154,12 @@ const Visao = (() => {
     return g;
   }
 
+  /**
+   * Histogramas de orientação por célula (HOG, etapa 1).
+   * Cada pixel vota com |∇I| nos dois intervalos de ângulo vizinhos (interpolação
+   * linear, orientação sem sinal em [0, π)).
+   * @returns {{cel: Float64Array, ny: number, nx: number, bins: number}}
+   */
   function hogCelulas(img, celula = 6, bins = 9) {
     const { gx, gy } = gradientes(img), { w, h } = img;
     const ny = Math.floor(h / celula), nx = Math.floor(w / celula);
@@ -170,6 +180,10 @@ const Visao = (() => {
     return { cel, ny, nx, bins };
   }
 
+  /**
+   * Vetor HOG: blocos 2×2 de células sobrepostos, normalização L2-Hys
+   * (L2 → satura em 0,2 → L2 de novo) e concatenação.
+   */
   function hog(img) {                   // 7×7 blocos × 2×2 células × 9 = 1764
     const { cel, ny, nx, bins } = hogCelulas(img);
     const v = new Float64Array((ny - 1) * (nx - 1) * 4 * bins);
@@ -198,6 +212,10 @@ const Visao = (() => {
 
   // ------------------------------------------------------------ Viola-Jones
   let cascata = null;
+  /**
+   * Carrega (uma vez) a cascata Haar exportada em JSON e calcula o índice do
+   * primeiro classificador fraco de cada estágio.
+   */
   async function carregarCascata(url = "dados/cascata_face.json") {
     if (cascata) return cascata;
     const j = await (await fetch(url)).json();
@@ -232,6 +250,11 @@ const Visao = (() => {
     return c.estagios.length;
   }
 
+  /**
+   * Junta caixas parecidas (regra do cv2.groupRectangles) com union-find,
+   * descarta grupos com até `minViz` membros e caixas contidas em outras mais
+   * votadas. Devolve as caixas médias, da maior para a menor.
+   */
   function agrupar(caixas, minViz, eps = 0.2) {
     const n = caixas.length, pai = [...Array(n).keys()];
     const raiz = (i) => { while (pai[i] !== i) { pai[i] = pai[pai[i]]; i = pai[i]; } return i; };
@@ -355,6 +378,13 @@ const Visao = (() => {
     return e.map((v) => v / t);
   }
 
+  /**
+   * Treina a regressão softmax por gradiente em lote completo com Adam e L2.
+   * @param {number[][]} Z amostras já projetadas pelo PCA
+   * @param {number[]} y índice da classe de cada amostra
+   * @param {number} K número de classes
+   * @returns {{W: Float64Array[], b: Float64Array, K: number}}
+   */
   function treinarSoftmax(Z, y, K, { epocas = 200, taxa = 0.02, lambda = 1e-3 } = {}) {
     const n = Z.length, k = Z[0].length;
     const W = Array.from({ length: k }, () => new Float64Array(K).map(() => (Math.random() - 0.5) * 0.02));

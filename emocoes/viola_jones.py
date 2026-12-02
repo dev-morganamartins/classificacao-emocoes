@@ -48,6 +48,8 @@ JANELA = 24
 # ---------------------------------------------------------------------------
 @dataclass
 class Estagio:
+    """Um estágio da cascata: classificadores fracos (stumps) e o limiar T_k."""
+
     limiar: float                    # T_k
     caracteristica: np.ndarray       # índice j da característica de cada classificador fraco
     theta: np.ndarray                # θ_j
@@ -57,12 +59,19 @@ class Estagio:
 
 @dataclass
 class CascataHaar:
+    """Modelo Viola-Jones treinado (estágios + retângulos das características de Haar)."""
+
     estagios: list[Estagio]
     # Retângulos das características: até 3 por característica, (x, y, w, h, peso)
     retangulos: np.ndarray           # (n_carac, 3, 5); peso 0 = retângulo ausente
 
     @classmethod
     def carregar(cls, caminho: str | Path | None = None) -> "CascataHaar":
+        """Lê o XML de cascata do OpenCV (padrão: haarcascade_frontalface_default.xml).
+
+        Aceita apenas cascatas HAAR de janela 24×24, com stumps de um nó e
+        sem características inclinadas — o formato do modelo frontal padrão.
+        """
         caminho = caminho or (cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
         cascata = ET.parse(str(caminho)).getroot().find("cascade")
         if cascata.find("featureType").text.strip() != "HAAR":
@@ -178,7 +187,12 @@ def reescalar(img: np.ndarray, fator: float) -> np.ndarray:
 
 
 def agrupar(caixas: list[tuple[int, int, int, int]], min_vizinhos: int, eps: float = 0.2):
-    """Agrupamento de caixas parecidas (mesma regra do cv2.groupRectangles)."""
+    """Agrupamento de caixas parecidas (mesma regra do cv2.groupRectangles).
+
+    Caixas cujos 4 lados diferem menos de eps·(tamanho médio) são unidas por
+    union-find; grupos com até `min_vizinhos` membros são descartados e os
+    demais viram a caixa média. Retorna [(caixa, nº de vizinhos), ...].
+    """
     n = len(caixas)
     pai = list(range(n))
 
@@ -225,6 +239,8 @@ def agrupar(caixas: list[tuple[int, int, int, int]], min_vizinhos: int, eps: flo
 
 @dataclass
 class ResultadoDeteccao:
+    """Saída de `detectar`: caixas finais, vizinhos de cada uma, rastro e escalas usadas."""
+
     caixas: list[tuple[int, int, int, int]]
     vizinhos: list[int]
     rastro: Rastro
@@ -233,7 +249,14 @@ class ResultadoDeteccao:
 
 def detectar(cascata: CascataHaar, cinza_u8: np.ndarray, fator: float = 1.1, min_vizinhos: int = 5,
              tamanho_min: int = 48) -> ResultadoDeteccao:
-    """Varredura multiescala completa (equivalente ao detectMultiScale)."""
+    """Varredura multiescala completa (equivalente ao detectMultiScale).
+
+    Em vez de aumentar a janela, reduz a IMAGEM pelo fator s_k = fator^k e
+    mantém a janela 24×24; em cada escala calcula as integrais de I e de I²
+    e roda a cascata em todas as posições. As janelas aprovadas voltam às
+    coordenadas originais (× s_k) e são agrupadas por `agrupar`.
+    tamanho_min: menor lado de face, em pixels, a procurar.
+    """
     img = np.asarray(cinza_u8, dtype=np.float64)
     h, w = img.shape
     rastro = Rastro()

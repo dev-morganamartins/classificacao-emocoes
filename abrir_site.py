@@ -27,6 +27,10 @@ class _ManipuladorSilencioso(http.server.SimpleHTTPRequestHandler):
 
 
 def abrir(porta: int = 8000, abrir_navegador: bool = True) -> None:
+    """Serve a pasta web/ em 127.0.0.1 e abre o navegador.
+
+    Se a porta estiver ocupada, tenta as 19 seguintes. Bloqueia até Ctrl+C.
+    """
     if not (PASTA_SITE / "index.html").exists():
         sys.exit(f"Site não encontrado em {PASTA_SITE}")
     manipulador = functools.partial(_ManipuladorSilencioso, directory=str(PASTA_SITE))
