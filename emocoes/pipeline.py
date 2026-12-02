@@ -26,6 +26,9 @@ from .recorrencia import SuavizadorExponencial
 
 @dataclass
 class ResultadoFace:
+    """Resultado de uma face num quadro: caixa, olhos, matriz de alinhamento,
+    face 48×48 e (se houver modelo) as probabilidades por emoção."""
+
     caixa: tuple[int, int, int, int]              # x, y, largura, altura
     olhos: tuple[np.ndarray, np.ndarray] | None   # centros (esquerdo, direito) na imagem
     matriz: np.ndarray                            # M 3×3: imagem → face 48×48
@@ -84,6 +87,12 @@ def matriz_recorte(caixa: tuple[int, int, int, int], lado: int = config.TAMANHO_
 # Pipeline
 # ---------------------------------------------------------------------------
 class PipelineEmocoes:
+    """Encadeia detecção (Haar/OpenCV), alinhamento, HOG e classificador.
+
+    modelo: classificador treinado (None = só detecta e alinha).
+    alfa: fator da suavização exponencial aplicada à face principal.
+    """
+
     def __init__(self, modelo: ModeloEmocoes | None = None, alfa: float = config.ALFA_SUAVIZACAO):
         caminho = cv2.data.haarcascades
         self.det_face = cv2.CascadeClassifier(caminho + "haarcascade_frontalface_default.xml")
@@ -95,6 +104,10 @@ class PipelineEmocoes:
 
     # -- detecção ----------------------------------------------------------
     def detectar_faces(self, cinza_u8: np.ndarray) -> list[tuple[int, int, int, int]]:
+        """Caixas (x, y, w, h) das faces, da maior para a menor.
+
+        Ignora faces menores que 1/8 do lado menor da imagem (mínimo 48 px).
+        """
         menor = max(48, min(cinza_u8.shape) // 8)
         faces = self.det_face.detectMultiScale(cinza_u8, scaleFactor=1.1, minNeighbors=5, minSize=(menor, menor))
         faces = [tuple(int(v) for v in f) for f in faces]
@@ -123,6 +136,8 @@ class PipelineEmocoes:
 
     # -- processamento -----------------------------------------------------
     def alinhar(self, cinza: np.ndarray, cinza_u8: np.ndarray, caixa) -> ResultadoFace:
+        """Recorta a face 48×48 por warp afim: alinhada pelos olhos quando eles
+        são encontrados, ou só pela caixa da detecção caso contrário."""
         olhos = self.localizar_olhos(cinza_u8, caixa)
         m = matriz_alinhamento(*olhos) if olhos else matriz_recorte(caixa)
         lado = config.TAMANHO_FACE
@@ -130,11 +145,17 @@ class PipelineEmocoes:
         return ResultadoFace(caixa=caixa, olhos=olhos, matriz=m, face=face)
 
     def classificar(self, face_u8: np.ndarray) -> np.ndarray | None:
+        """Probabilidades por emoção da face alinhada (None se não há modelo)."""
         if self.modelo is None:
             return None
         return self.modelo.proba(hog(preparar_face(face_u8)))[0]
 
     def processar(self, quadro_bgr: np.ndarray, max_faces: int = 3, suavizar: bool = True) -> list[ResultadoFace]:
+        """Executa o pipeline completo em um quadro BGR.
+
+        Processa até `max_faces` faces (as maiores). Só a principal passa pela
+        suavização temporal; sem nenhuma face, o estado do filtro é zerado.
+        """
         cinza = para_cinza(quadro_bgr)
         cinza_u8 = para_uint8(cinza)
         resultados = []

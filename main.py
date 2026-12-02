@@ -47,6 +47,10 @@ JANELA = "Emocoes TEA"
 # utilidades
 # ---------------------------------------------------------------------------
 def carregar_modelo(caminho: str | None, obrigatorio: bool = False) -> ModeloEmocoes | None:
+    """Carrega o .npz do modelo (padrão: config.MODELO_PADRAO).
+
+    Se não existir, encerra o programa quando `obrigatorio`; senão avisa e retorna None.
+    """
     caminho = Path(caminho) if caminho else config.MODELO_PADRAO
     if caminho.exists():
         modelo = ModeloEmocoes.carregar(caminho)
@@ -89,6 +93,11 @@ def imprimir_confusao(m: np.ndarray, emocoes: list[str]) -> None:
 # comandos
 # ---------------------------------------------------------------------------
 def cmd_treinar(args) -> None:
+    """Treina o classificador com uma ou mais bases e salva o modelo.
+
+    Separa uma fração aleatória para validação (semente fixa), extrai HOG
+    com espelhamento só no treino e imprime acurácia e matriz de confusão.
+    """
     imagens, rotulos = [], []
     uso = {args.csv_uso} if args.csv_uso else None
     for base in args.dados:
@@ -125,6 +134,7 @@ def cmd_treinar(args) -> None:
 
 
 def cmd_avaliar(args) -> None:
+    """Avalia um modelo salvo numa base de teste (acurácia e matriz de confusão)."""
     modelo = carregar_modelo(args.modelo, obrigatorio=True)
     im, ro = carregar(args.dados, {args.csv_uso} if args.csv_uso else None)
     x, y = montar_matriz(im, ro, modelo.emocoes, aumentar=False)
@@ -196,6 +206,8 @@ def cmd_calibrar(args) -> None:
 
 
 def laco_camera(pipe: PipelineEmocoes, cap: cv2.VideoCapture) -> None:
+    """Laço de vídeo em tempo real: processa cada quadro, desenha as faces e o
+    painel (reconhecer ou jogo) e trata as teclas M, D, P e Q."""
     modo = "reconhecer"
     detalhes = False
     jogo = JogoImitar(pipe.modelo.emocoes) if pipe.modelo else None
@@ -255,6 +267,8 @@ def cmd_camera(args) -> None:
 
 
 def cmd_imagem(args) -> None:
+    """Classifica as faces de uma foto, imprime as 3 emoções mais prováveis de
+    cada uma e salva a imagem anotada com o painel lateral."""
     quadro = cv2.imread(args.arquivo)
     if quadro is None:
         sys.exit(f"Não foi possível ler {args.arquivo}")
@@ -436,6 +450,10 @@ def cmd_site(args) -> None:
 
 # ---------------------------------------------------------------------------
 def main(argv=None) -> None:
+    """Ponto de entrada da linha de comando: monta os subcomandos e despacha.
+
+    Sem subcomando, abre o site (mesmo comportamento de `python main.py`).
+    """
     # Consoles do Windows (cp1252) não têm θ, Σ etc.: troca por "?" em vez de falhar.
     for fluxo in (sys.stdout, sys.stderr):
         if hasattr(fluxo, "reconfigure"):
