@@ -186,50 +186,50 @@
 
   <div class="etapas">
     <article class="etapa"><div class="figura"><canvas id="e-original" width="256" height="256"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 1 · Álgebra Linear</span><h3>A imagem é uma matriz; o cinza é um produto escalar</h3>
-      <p>Cada pixel é um vetor (R, G, B). A luminância é a combinação linear desses três valores.</p>
+      <div class="corpo"><span class="passo">etapa 1 · Álgebra Linear</span><h3>A imagem vira uma matriz; o cinza combina as cores</h3>
+      <p>A imagem é formada por pixels. Cada pixel tem valores de vermelho, verde e azul (R, G, B). O programa combina esses três valores para obter o tom de cinza.</p>
       <div class="formula">Y = 0,299·R + 0,587·G + 0,114·B = wᵀp</div></div></article>
 
     <article class="etapa"><div class="figura"><canvas id="e-sobel" width="256" height="256"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 2 · Álgebra Linear</span><h3>Bordas por convolução</h3>
-      <p>Uma máscara 3×3 desliza sobre a imagem; em cada pixel, faz um produto interno com a vizinhança. O Sobel é o produto externo de uma suavização por uma derivada, e as suas entradas somam zero: mudar o brilho não muda o gradiente.</p>
+      <div class="corpo"><span class="passo">etapa 2 · Álgebra Linear</span><h3>O filtro Sobel destaca as bordas</h3>
+      <p>Uma máscara 3×3 percorre a imagem e compara cada pixel com os seus vizinhos. O Sobel combina uma suavização com uma derivada (produto externo) para destacar as bordas. Como os valores da máscara somam zero, aumentar o brilho por igual não altera o gradiente.</p>
       <div class="formula">Sₓ = [1 2 1]ᵀ · [1 0 −1]   |∇I| = √(Gₓ² + G_y²)</div></div></article>
 
     <article class="etapa"><div class="figura"><canvas id="e-integral" width="256" height="256"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 3 · Recorrência e indução</span><h3>Imagem integral: qualquer soma em 4 acessos</h3>
-      <p>Cada ponto guarda a soma de tudo acima e à esquerda. Provamos por indução que a recorrência abaixo calcula exatamente isso. Com ela, a soma de qualquer retângulo custa 4 acessos, seja ele pequeno ou enorme.</p>
+      <div class="corpo"><span class="passo">etapa 3 · Recorrência e indução</span><h3>Imagem integral: somar uma região com 4 acessos</h3>
+      <p>Cada ponto desta figura guarda a soma dos tons desde o canto superior esquerdo até ali. Como a soma cresce para a direita e para baixo, os valores menores aparecem escuros e os maiores, claros; por isso a imagem parece um degradê. Não é a foto escurecida: é um mapa de somas. Ele ajuda o detector porque permite somar qualquer retângulo consultando só 4 posições, sem percorrer todos os pixels. A recorrência abaixo monta a tabela, e a indução garante que os valores ficam corretos.</p>
       <div class="formula">S(y,x) = I(y−1,x−1) + S(y−1,x) + S(y,x−1) − S(y−1,x−1)</div></div></article>
 
     <article class="etapa"><div class="figura"><canvas id="e-deteccao" width="256" height="256"></canvas></div>
       <div class="corpo"><span class="passo">etapa 4 · Inteligência artificial</span><h3>O detector Viola-Jones encontra o rosto</h3>
-      <p>Uma janela de 24×24 percorre a imagem em várias posições e escalas. Em cada uma, uma cascata de 25 estágios decide se há um rosto. Os números abaixo são desta execução.</p>
+      <p>Uma janela de 24×24 percorre a imagem em várias posições e tamanhos. Em cada posição, uma cascata de 25 estágios verifica se há um rosto. As regiões que falham são descartadas; as outras seguem para os próximos estágios. Os números abaixo são desta execução.</p>
       <div class="dados" id="d-deteccao">calculando…</div>
       <canvas id="e-funil" width="720" height="220" style="width:100%;height:auto;background:transparent" aria-label="Janelas que entram em cada estágio da cascata"></canvas></div></article>
 
     <article class="etapa"><div class="figura"><canvas class="pixel" id="e-face" width="192" height="192"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 5 · Álgebra Linear</span><h3>Alinhar o rosto com uma matriz</h3>
-      <p>Em coordenadas homogêneas, translação e escala viram multiplicação de matrizes 3×3. Uma só matriz leva a caixa do rosto para um quadrado de 48×48. Para cada pixel de saída, a conta inversa diz de onde buscar a cor, com interpolação bilinear.</p>
+      <div class="corpo"><span class="passo">etapa 5 · Álgebra Linear</span><h3>Uma matriz ajusta o rosto para comparação</h3>
+      <p>Em coordenadas homogêneas, translação e escala são representadas por matrizes 3×3. Uma matriz leva a região do rosto para um quadrado de 48×48. Para montar cada pixel desse recorte, o programa calcula de onde pegar a cor na imagem original. Se a posição cair entre pixels, calcula uma cor intermediária usando os vizinhos (interpolação bilinear).</p>
       <div class="formula">M = T(24, 24) · S(48/w) · T(−centro)</div>
       <pre class="matriz" id="d-matriz">—</pre></div></article>
 
     <article class="etapa"><div class="figura"><canvas class="pixel" id="e-prep" width="192" height="192"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 6 · Recorrência + convolução</span><h3>Brilho normalizado</h3>
-      <p>A equalização espalha os tons usando o histograma acumulado, C(k) = C(k−1) + h(k). Depois, um filtro gaussiano 3×3 tira o ruído. Assim, o rosto fica parecido com qualquer iluminação.</p>
+      <div class="corpo"><span class="passo">etapa 6 · Recorrência + convolução</span><h3>Ajustar o brilho e reduzir o ruído</h3>
+      <p>A equalização usa o histograma acumulado, C(k) = C(k−1) + h(k), para redistribuir os tons da imagem. Depois, um filtro gaussiano 3×3 reduz pequenas variações e ruídos. Isso ajuda a comparar rostos mesmo quando a iluminação muda.</p>
       <div class="formula">T(k) = 255 · (C(k) − C_min) / (N − C_min)</div></div></article>
 
     <article class="etapa"><div class="figura"><canvas id="e-hog" width="256" height="256"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 7 · Álgebra Linear</span><h3>HOG: a forma do rosto em 1764 números</h3>
-      <p>Cada célula de 6×6 pixels conta em quais direções estão as bordas (9 direções). Blocos de 2×2 células são normalizados, então contraste e brilho não mudam o resultado.</p>
+      <div class="corpo"><span class="passo">etapa 7 · Álgebra Linear</span><h3>HOG resume as bordas do rosto em 1764 números</h3>
+      <p>O HOG divide a imagem em células de 6×6 pixels e conta a direção das bordas em cada uma (9 direções). Depois, agrupa células em blocos de 2×2 e normaliza esses valores. Isso reduz a influência de diferenças de brilho e contraste no resumo do rosto.</p>
       <div class="dados" id="d-hog">—</div></div></article>
 
     <article class="etapa"><div class="figura"><canvas id="e-decisao" width="256" height="256"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 8 · Inteligência artificial</span><h3>PCA e softmax decidem a emoção</h3>
-      <p>O PCA acha as direções de maior variação entre os exemplos gravados (autovetores da matriz de covariância) e reduz os 1764 números para algumas dezenas. A regressão softmax transforma esses números em uma probabilidade para cada emoção. Esse modelo é treinado na aba Experimente, com o seu rosto.</p>
+      <div class="corpo"><span class="passo">etapa 8 · Inteligência artificial</span><h3>PCA reduz os dados; softmax estima a emoção</h3>
+      <p>O PCA encontra as direções em que os exemplos mais variam (autovetores da matriz de covariância) e reduz os 1764 números para algumas dezenas. A regressão softmax usa esses valores para calcular uma probabilidade para cada emoção. O modelo é treinado na aba Experimente com os exemplos gravados na calibração.</p>
       <div class="formula">z = Λ^−½ Vᵀ (x − μ)    P_c = e^(s_c) / Σ e^(s_j),  s = Wᵀz + b</div></div></article>
 
     <article class="etapa"><div class="figura"><canvas id="e-suave" width="256" height="256"></canvas></div>
-      <div class="corpo"><span class="passo">etapa 9 · Recorrência e indução</span><h3>Um rótulo que não pisca</h3>
-      <p>A probabilidade de cada quadro é misturada com a anterior. Provamos por indução que o resultado continua sendo uma distribuição de probabilidade e que um quadro antigo pesa α(1−α)ᵏ. No gráfico ao lado, a linha clara é quadro a quadro e a escura é a suavizada.</p>
+      <div class="corpo"><span class="passo">etapa 9 · Recorrência e indução</span><h3>Suavizar o resultado entre os quadros</h3>
+      <p>Em cada quadro, o programa combina as probabilidades novas com as do quadro anterior para evitar mudanças bruscas. A prova por indução mostra que os valores continuam sendo probabilidades válidas. Um quadro antigo perde influência aos poucos: depois de k quadros, seu peso é α(1−α)ᵏ. No gráfico ao lado, a linha clara mostra os valores de cada quadro e a escura, os valores suavizados.</p>
       <div class="formula">P̂ₜ = α·Pₜ + (1 − α)·P̂ₜ₋₁,   α = 0,35</div></div></article>
   </div>
 
@@ -277,6 +277,6 @@
 </main>
 
 <script src="visao.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

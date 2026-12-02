@@ -84,7 +84,10 @@ function mostrarPagina() {
   const alvo = PAGINAS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "importancia";
   for (const p of PAGINAS) $("pagina-" + p).hidden = p !== alvo;
   document.querySelectorAll(".abas a").forEach((a) => { if (a.dataset.aba === alvo) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-  if (alvo === "como-funciona" && !etapas.feito) rodarEtapas();
+  if (alvo === "como-funciona") {
+    if (!etapas.feito) rodarEtapas();
+    else desenharDecisao($("e-decisao"), etapas.face);
+  }
   window.scrollTo({ top: 0 });
 }
 
@@ -253,6 +256,7 @@ function treinar(lista) {
     const clf = Visao.treinarSoftmax(Z, y, lista.length, { epocas: 250, taxa: 0.02 });
     const acertos = Z.filter((z, i) => { const s = Visao.escores(clf, z); return s.indexOf(Math.max(...s)) === y[i]; }).length;
     estado.modelo = { emocoes: lista, pca, clf };
+    if (etapas.feito) desenharDecisao($("e-decisao"), etapas.face);
     estado.suav.reiniciar(); estado.jogo = null;
     $("status").textContent = `Modelo treinado em ${((performance.now() - t0) / 1000).toFixed(1)} s: ${pca.comps.length} componentes do PCA (${(pca.variancia * 100).toFixed(0)}% da variância), acerto no treino ${(100 * acertos / Z.length).toFixed(0)}%.`;
     atualizarCalibracaoUI();
@@ -436,7 +440,7 @@ function carregarImagem(src) {
 }
 
 // ========================================================= como funciona
-const etapas = { feito: false };
+const etapas = { feito: false, face: null };
 
 /** Gráfico de barras em escala log: quantas janelas entram em cada estágio da cascata. */
 function desenharFunil(canvas, funil) {
@@ -484,8 +488,13 @@ function desenharDecisao(canvas, face8) {
   const ctx = canvas.getContext("2d"), W = canvas.width;
   ctx.fillStyle = cor("--superficie"); ctx.fillRect(0, 0, W, W);
   ctx.fillStyle = cor("--tinta-suave"); ctx.font = "15px 'Atkinson Hyperlegible', sans-serif"; ctx.textAlign = "center";
-  if (!estado.modelo || !face8) {
-    const linhas = ["Sem modelo ainda.", "Treine na aba Experimente", "e volte aqui: esta foto", "ganha uma probabilidade", "para cada emoção."];
+  if (!face8) {
+    const linhas = ["Não encontrei um rosto", "nesta foto de exemplo.", "Use uma foto com o rosto", "visível para ver as etapas."];
+    linhas.forEach((l, i) => ctx.fillText(l, W / 2, W / 2 - 36 + i * 24));
+    return;
+  }
+  if (!estado.modelo) {
+    const linhas = ["Foto preparada.", "Faça a calibração na aba", "Experimente e volte aqui", "para ver a estimativa", "para cada emoção."];
     linhas.forEach((l, i) => ctx.fillText(l, W / 2, W / 2 - 48 + i * 24));
     return;
   }
@@ -545,6 +554,7 @@ async function rodarEtapas(imagem) {
   if (caixa) {
     const M = Visao.matrizRecorte(caixa);
     const face8 = Visao.arredondar(Visao.transformar(g, M, 48, 48)), prep = Visao.prepararFace(face8);
+    etapas.face = face8;
     pintarCinza($("e-face"), face8);
     pintarCinza($("e-prep"), { w: 48, h: 48, d: prep.d.map((v) => v * 255) });
     desenharHog($("e-hog"), prep);
@@ -554,6 +564,7 @@ async function rodarEtapas(imagem) {
     desenharDecisao($("e-decisao"), face8);
     st.textContent = `Pronto: rosto encontrado em ${(ms / 1000).toFixed(2)} s. Todas as contas foram feitas no seu navegador.`;
   } else {
+    etapas.face = null;
     st.textContent = "Nenhum rosto encontrado nesta foto. Tente uma foto de frente, com o rosto bem iluminado.";
     desenharDecisao($("e-decisao"), null);
   }
